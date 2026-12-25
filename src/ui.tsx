@@ -1,22 +1,14 @@
-import type { ReactNode } from 'react';
-import {
-  ArrowLeft,
-  ArrowUpRight,
-  ChevronRight,
-  UtensilsCrossed,
-} from 'lucide-react';
+import { dishPhotoIndex } from './seed';
+import { useState, type ReactNode } from 'react';
+import { ArrowLeft, ArrowUpRight, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { initials, type Dish } from './model';
 
 export function Logo() {
   return (
     <span className="logo">
-      <span className="logo-mark">
-        <UtensilsCrossed size={19} />
-      </span>
-      <span>
-        restovant<span className="logo-point">.</span>
-      </span>
+      <img width="42" height="42" src="/icon.svg" alt="" />
+      <span>Restovant</span>
     </span>
   );
 }
@@ -27,18 +19,14 @@ export function Avatar({
   name: string;
   photo?: boolean;
 }) {
+  const [failed, setFailed] = useState(false);
   return (
     <span className="avatar" aria-hidden="true">
-      {photo ? (
-        <img
-          src="/portrait.webp"
-          alt=""
-          onError={(e) => {
-            e.currentTarget.hidden = true;
-          }}
-        />
-      ) : null}
-      {initials(name)}
+      {photo && !failed ? (
+        <img src="/portrait.webp" alt="" onError={() => setFailed(true)} />
+      ) : (
+        initials(name)
+      )}
     </span>
   );
 }
@@ -50,7 +38,16 @@ export function Meter({
   label?: string;
 }) {
   return (
-    <progress className="meter" aria-label={label} value={value} max={100} />
+    <span
+      className="meter"
+      role="progressbar"
+      aria-label={label}
+      aria-valuenow={value}
+      aria-valuemin={0}
+      aria-valuemax={100}
+    >
+      <span style={{ transform: 'scaleX(' + value / 100 + ')' }} />
+    </span>
   );
 }
 export function Heading({
@@ -140,13 +137,19 @@ export function DishPhoto({ dish }: { dish: Dish }) {
         loading="lazy"
       />
     );
+  const index = dishPhotoIndex(dish.id);
+  const position = (index ?? dish.image) % 9;
   return (
     <div
       className="dish-photo food-sprite"
       role="img"
       aria-label={dish.name + ' — иллюстрация подачи'}
       style={{
-        backgroundPosition: `${(dish.image % 3) * 50}% ${Math.floor(dish.image / 3) * 50}%`,
+        backgroundImage:
+          index === undefined
+            ? 'var(--image-menu)'
+            : 'var(--sheet-' + Math.floor(index / 9) + ')',
+        backgroundPosition: `${1 + (position % 3) * 49}% ${1 + Math.floor(position / 3) * 49}%`,
       }}
     />
   );

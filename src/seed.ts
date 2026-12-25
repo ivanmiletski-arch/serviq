@@ -495,6 +495,19 @@ const names = [
   'Виктория Павлова',
 ];
 
+// Keep the original menu order and persisted dish identifiers across restaurants.
+const photoPositions = new Map<string, number>();
+restaurants.forEach(({ id }, restaurantIndex) => {
+  let position = 0;
+  menu.forEach((_, index) => {
+    if (!restaurantIndex || index % 4 !== restaurantIndex)
+      photoPositions.set(id + 'd' + position++, index);
+  });
+});
+export function dishPhotoIndex(id: string) {
+  return photoPositions.get(id);
+}
+
 export function seed(): Database {
   const dishes: Dish[] = restaurants.flatMap(({ id }, r) =>
     menu

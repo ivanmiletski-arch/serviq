@@ -17,7 +17,7 @@ import {
   BookOpen,
   Building2,
   ClipboardList,
-  GraduationCap,
+  House,
   LayoutDashboard,
   LogOut,
   Moon,
@@ -26,7 +26,7 @@ import {
   UserRound,
   UsersRound,
   Utensils,
-  ChartNoAxesCombined,
+  BriefcaseBusiness,
   Menu,
   X,
 } from 'lucide-react';
@@ -63,10 +63,10 @@ const Restaurants = lazy(() =>
 import './style.css';
 
 const waiterLinks = [
-  ['/обзор', 'Обзор', LayoutDashboard],
+  ['/обзор', 'Главная', House],
   ['/меню', 'Меню', Utensils],
   ['/обучение', 'Обучение', BookOpen],
-  ['/аттестации', 'Аттестации', ClipboardList],
+  ['/аттестации', 'Тесты', ClipboardList],
   ['/профиль', 'Профиль', UserRound],
 ] as const;
 const managerLinks = [
@@ -100,31 +100,23 @@ function Welcome() {
   const navigate = useNavigate();
   return (
     <main className="welcome">
-      <div className="welcome-photo">
-        <div className="welcome-brand">
-          <Logo />
-        </div>
-        <div className="welcome-caption">
-          <span className="caption-line" />
-          <p>
-            Хороший сервис начинается
-            <br />с подготовки.
-          </p>
-        </div>
+      <div className="welcome-top">
+        <Logo />
+        <ThemeSwitch />
       </div>
+      <div
+        className="welcome-photo"
+        role="img"
+        aria-label="Сервировка стола в ресторане"
+      />
       <div className="welcome-panel">
-        <div className="welcome-top">
-          <Logo />
-          <ThemeSwitch />
-        </div>
         <form
           className="welcome-form"
           onSubmit={(event) => event.preventDefault()}
         >
-          <span className="demo-label">Демонстрационная версия</span>
           <h1>Войдите в Restovant</h1>
           <p>
-            Выберите роль, чтобы открыть рабочее пространство вашей ресторанной
+            Выберите роль для знакомства с платформой обучения ресторанной
             команды.
           </p>
           <button
@@ -135,7 +127,7 @@ function Welcome() {
               navigate('/обзор');
             }}
           >
-            <GraduationCap size={21} />
+            <Utensils size={21} />
             <span>Войти как официант</span>
             <ArrowRight size={18} />
           </button>
@@ -147,7 +139,7 @@ function Welcome() {
               navigate('/управление');
             }}
           >
-            <ChartNoAxesCombined size={21} />
+            <BriefcaseBusiness size={21} />
             <span>Войти как управляющий</span>
             <ArrowRight size={18} />
           </button>
@@ -159,14 +151,9 @@ function Welcome() {
               Вернуться в пространство <ArrowRight size={15} />
             </Link>
           )}
-          <small>
-            Демо-вход без пароля. Данные и изменения хранятся в этом браузере.
-          </small>
+          <small>Пароль не нужен. Изменения сохраняются в этом браузере.</small>
         </form>
-        <footer className="welcome-footer">
-          <span>Restovant</span>
-          <span>Платформа обучения ресторанных команд</span>
-        </footer>
+        <footer className="welcome-footer">Демонстрационная версия</footer>
       </div>
     </main>
   );
@@ -175,6 +162,15 @@ function Shell({ manager = false }: { manager?: boolean }) {
   const { db, prefs, settings } = useStore();
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const route = pathname.split('/')[1];
+  useEffect(() => {
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('keydown', escape);
+    return () => document.removeEventListener('keydown', escape);
+  }, []);
   const links = manager ? managerLinks : waiterLinks;
   const employee = db.employees[0];
   const person = manager ? 'Елена Смирнова' : employee.name;
@@ -200,7 +196,10 @@ function Shell({ manager = false }: { manager?: boolean }) {
     (r) => r.id === (manager ? prefs.restaurant : db.employees[0].restaurant),
   );
   return (
-    <div className="workspace">
+    <div
+      className={manager ? 'workspace manager' : 'workspace waiter'}
+      data-page={route}
+    >
       <a className="skip" href="#content">
         К содержанию
       </a>
@@ -273,12 +272,24 @@ function Shell({ manager = false }: { manager?: boolean }) {
             >
               {open ? <X size={20} /> : <Menu size={20} />}
             </button>
-            <Link className="mobile-logo" to={links[0][0]}>
+            <Link
+              className="mobile-logo"
+              to={links[0][0]}
+              aria-label="Restovant — главная"
+            >
               <Logo />
             </Link>
-            <span className="desktop-context">
-              {manager ? 'Управление сетью' : 'Рабочее пространство'}
-            </span>
+            {manager ? (
+              <span className="desktop-context">Управление сетью</span>
+            ) : (
+              <nav className="desk-links" aria-label="Разделы">
+                {links.map(([to, label]) => (
+                  <NavLink key={to} to={to}>
+                    {label}
+                  </NavLink>
+                ))}
+              </nav>
+            )}
           </div>
           <div className="top-actions">
             {manager && (
@@ -295,12 +306,29 @@ function Shell({ manager = false }: { manager?: boolean }) {
                 ))}
               </select>
             )}
-            <span className="demo-label top-demo">Демо-данные</span>
+            <span className="demo-label top-demo">Демо</span>
             <ThemeSwitch />
+            {!manager && (
+              <>
+                <Link
+                  className="profile-link"
+                  to="/профиль"
+                  aria-label="Мой профиль"
+                >
+                  <Avatar name={person} photo />
+                </Link>
+                <button
+                  type="button"
+                  className="switch-role"
+                  onClick={changeRole}
+                >
+                  Режим управляющего
+                </button>
+              </>
+            )}
           </div>
         </header>
-        <main id="content" className="content">
-          <p className="mobile-demo">Демонстрационные данные</p>
+        <main id="content" key={pathname} className="content">
           {!manager && !employee.active ? (
             <div className="panel detail-copy">
               <h1>Профиль деактивирован</h1>

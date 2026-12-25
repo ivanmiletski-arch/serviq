@@ -17,6 +17,8 @@
   },
   "homepage": "https://github.com/ivanmiletski-arch/serviq#readme",
   "dependencies": {
+    "@fontsource-variable/lora": "^5.3.1",
+    "@fontsource-variable/manrope": "^5.3.2",
     "@tailwindcss/vite": "^4.3.5",
     "lucide-react": "^1.96.0",
     "motion": "^15.0.3",

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import {
   Link,
   useNavigate,
@@ -12,12 +12,12 @@ import {
   Check,
   CheckCircle2,
   ChefHat,
+  ListFilter,
   ClipboardList,
   Clock,
   Flame,
   Heart,
   Medal,
-  Play,
   Search,
   Star,
   Trophy,
@@ -52,6 +52,7 @@ const courseIcons = [
   Utensils,
   ClipboardList,
   ChefHat,
+  ListFilter,
   Star,
   Trophy,
   Award,
@@ -89,121 +90,135 @@ export function WaiterHome() {
         (a) => a.employee === employee.id && a.course === c.id && a.passed,
       ),
   );
+  const pending = courses.filter((c) => progress(c, employee) < 100);
+  const lesson = current?.lessons.find(
+    (l) => !employee.completed.includes(l.id),
+  );
+  const deadline = db.nextAssessment ?? days(3);
+  const studied = total.filter((l) => employee.completed.includes(l.id)).length;
   return (
     <>
-      <Heading
-        title={`С возвращением, ${employee.name.split(' ')[0]}!`}
-        description="Продолжите обучение перед следующей сменой."
-        action={
-          <Link className="button secondary" to="/рейтинг">
-            <Trophy size={17} />
-            Рейтинг команды
-          </Link>
-        }
-      />
-      <div className="overview-grid">
+      <div className="greeting">
+        <Heading
+          title={`Здравствуйте, ${employee.name.split(' ')[0]}!`}
+          action={
+            <Link className="button secondary" to="/рейтинг">
+              <Trophy size={17} />
+              Рейтинг команды
+            </Link>
+          }
+        />
+      </div>
+      <div className="shift">
         <section className="hero-dashboard">
           <div className="hero-copy">
             <h2>{current?.title ?? 'План обучения завершён'}</h2>
-            <p>
-              {current?.description ??
-                'Повторите материалы и закрепите знания на аттестации.'}
-            </p>
+            {lesson ? (
+              <p>
+                {lesson.title}{' '}
+                <span>
+                  <Clock size={15} />
+                  {lesson.minutes} мин
+                </span>
+              </p>
+            ) : (
+              <p>Закрепите знания на аттестации</p>
+            )}
             <Link
               className="button hero-button"
               to={current ? '/обучение/' + current.id : '/аттестации'}
             >
-              <Play size={16} /> {current ? 'Продолжить урок' : 'К аттестациям'}
-              <ArrowRight size={17} />
+              {current ? 'Продолжить урок' : 'К аттестациям'}
+              <ArrowRight size={18} />
             </Link>
           </div>
         </section>
-        <section className="progress-card">
-          <h2>Мой прогресс</h2>
-          <div className="progress-summary">
+        <section className="plan">
+          <div className="section-head">
+            <h2>Прогресс обучения</h2>
             <strong>{overall}%</strong>
-            <span>учебного плана</span>
           </div>
           <Meter value={overall} />
           <p>
-            {completed} из {courses.length} модулей завершено
+            Уроки {studied} из {total.length}{' '}
+            <span>
+              Модули {completed} из {courses.length}
+            </span>
           </p>
-          <div className="progress-footer">
-            <div>
-              <Award size={19} />
-              <span>
-                <small>Уровень</small>
-                <strong>{level(employee.xp)}</strong>
-              </span>
-            </div>
-            <div>
-              <Flame size={19} />
-              <span>
-                <small>Опыт</small>
-                <strong>{employee.xp} XP</strong>
-              </span>
-            </div>
+          <div className="level">
+            <Award size={20} />
+            {level(employee.xp)}
+            <strong>{employee.xp} XP</strong>
           </div>
         </section>
-      </div>
-      <div className="lower-grid">
-        <section>
-          <SectionHead title="Назначенные задания" to="/обучение" />
-          <div className="panel list">
-            {courses.length ? (
-              courses
-                .slice(0, 4)
-                .map((c) => (
-                  <ListLink
-                    key={c.id}
-                    to={'/обучение/' + c.id}
-                    title={c.title}
-                    sub={`${c.lessons.filter((l) => employee.completed.includes(l.id)).length} из ${c.lessons.length} уроков`}
-                    icon={courseIcon(c)}
-                    extra={
-                      <span className="pill">{progress(c, employee)}%</span>
-                    }
-                  />
-                ))
-            ) : (
-              <Empty>Учебных заданий пока нет.</Empty>
-            )}
+        <section className="deadline">
+          <SectionHead title="Ближайшая аттестация" />
+          {upcoming ? (
+            <Link to={'/аттестации/' + upcoming.id}>
+              <time dateTime={deadline}>
+                {Number(deadline.slice(8))}
+                <small>
+                  {new Date(deadline + 'T12:00:00')
+                    .toLocaleDateString('ru-RU', { month: 'short' })
+                    .replace('.', '')}
+                </small>
+              </time>
+              <span>
+                <strong>{upcoming.title}</strong>
+                <small>Проходной балл {upcoming.threshold}%</small>
+              </span>
+              <ArrowRight size={18} />
+            </Link>
+          ) : (
+            <Empty>Все назначенные аттестации пройдены.</Empty>
+          )}
+        </section>
+        <section className="queue">
+          <SectionHead title="Задания" to="/обучение" label="Все модули" />
+          {pending.length ? (
+            pending.slice(0, 3).map((c) => (
+              <ListLink
+                key={c.id}
+                to={'/обучение/' + c.id}
+                title={c.title}
+                sub={
+                  c.lessons.find((l) => !employee.completed.includes(l.id))
+                    ?.title ?? c.description
+                }
+                icon={courseIcon(c)}
+                extra={
+                  <span className="lesson-count">
+                    {
+                      c.lessons.filter((l) => employee.completed.includes(l.id))
+                        .length
+                    }{' '}
+                    / {c.lessons.length}
+                  </span>
+                }
+              />
+            ))
+          ) : (
+            <Empty>Новых заданий пока нет.</Empty>
+          )}
+        </section>
+        <section className="milestones">
+          <SectionHead title="Достижения" to="/профиль" label="Профиль" />
+          <div className="inline">
+            <Medal size={24} />
+            <div>
+              <strong>{completed ? 'Уверенный старт' : 'Первый шаг'}</strong>
+              <small>
+                {completed
+                  ? 'Завершён первый модуль'
+                  : 'Завершите первый модуль'}
+              </small>
+            </div>
+          </div>
+          <div className="inline">
+            <Flame size={22} />
+            Серия обучения <strong>{streak(employee)} дн.</strong>
           </div>
         </section>
-        <div className="section-stack">
-          <section>
-            <SectionHead title="Ближайшая аттестация" />
-            {upcoming ? (
-              <div className="panel">
-                <ListLink
-                  to={'/аттестации/' + upcoming.id}
-                  icon={<ClipboardList size={20} />}
-                  title={upcoming.title}
-                  sub={`${formatDate(db.nextAssessment ?? days(3))}, порог ${upcoming.threshold}%`}
-                />
-              </div>
-            ) : (
-              <Empty>Все назначенные аттестации пройдены.</Empty>
-            )}
-          </section>
-          <section>
-            <SectionHead title="Достижения" to="/профиль" label="Профиль" />
-            <div className="panel achievement">
-              <span className="tile gold">
-                <Medal size={22} />
-              </span>
-              <div>
-                <strong>{completed ? 'Уверенный старт' : 'Первый шаг'}</strong>
-                <p>
-                  {completed
-                    ? 'Завершён первый модуль'
-                    : 'Завершите первый модуль, чтобы получить награду'}
-                </p>
-              </div>
-              <span className="pill">{streak(employee)} дн. подряд</span>
-            </div>
-          </section>
-        </div>
       </div>
     </>
   );
@@ -215,6 +230,17 @@ export function MenuPage() {
   const term = params.get('поиск') ?? '',
     category = params.get('категория') ?? '',
     filter = params.get('фильтр') ?? '';
+  const selectedTab = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const tab = selectedTab.current;
+    const strip = tab?.parentElement;
+    if (!tab || !strip) return;
+    const bounds = strip.getBoundingClientRect();
+    const item = tab.getBoundingClientRect();
+    if (item.left < bounds.left || item.right > bounds.right) {
+      strip.scrollLeft += item.left - bounds.left - (bounds.width - item.width) / 2;
+    }
+  }, [category]);
   function change(key: string, value: string) {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value);
@@ -237,10 +263,7 @@ export function MenuPage() {
   );
   return (
     <>
-      <Heading
-        title="Меню ресторана"
-        description="Состав, аллергены и рекомендации к каждому блюду."
-      />
+      <Heading title="Меню ресторана" />
       <div className="toolbar">
         <label className="search">
           <Search size={18} />
@@ -248,7 +271,7 @@ export function MenuPage() {
             aria-label="Поиск по меню"
             value={term}
             onChange={(e) => change('поиск', e.target.value)}
-            placeholder="Найти блюдо или ингредиент"
+            placeholder="Поиск по меню"
           />
         </label>
         <select
@@ -261,27 +284,43 @@ export function MenuPage() {
           <option value="изучено">Изученные</option>
         </select>
       </div>
-      <div className="chips" aria-label="Категории блюд">
-        {['', ...db.categories].map((c) => (
-          <button
-            key={c}
-            aria-pressed={c === category}
-            onClick={() => change('категория', c)}
+      <div className="category-strip">
+        <div className="catalog-tabs" role="group" aria-label="Категории блюд">
+          {['', ...db.categories].map((c) => (
+            <button
+              key={c}
+              aria-pressed={c === category}
+              ref={c === category ? selectedTab : null}
+              onClick={() => change('категория', c)}
+            >
+              {c || 'Все'}
+            </button>
+          ))}
+        </div>
+        <label className="category-picker">
+          <ListFilter size={20} />
+          <select
+            aria-label="Выбрать категорию"
+            value={category}
+            onChange={(event) => change('категория', event.target.value)}
           >
-            {c || 'Все категории'}
-          </button>
-        ))}
+            <option value="">Все категории</option>
+            {db.categories.map((name) => (
+              <option key={name}>{name}</option>
+            ))}
+          </select>
+        </label>
       </div>
       <p className="result-count">Позиций в подборке: {dishes.length}</p>
       {dishes.length ? (
         <div className="dish-grid">
           {dishes.map((d) => (
-            <Link className="dish-card panel" key={d.id} to={d.id}>
+            <Link className="dish-card" key={d.id} to={d.id}>
               <DishPhoto dish={d} />
               <div className="dish-card-copy">
                 <div>
                   <h2>{d.name}</h2>
-                  <p>{d.description}</p>
+                  <p>{d.weight}</p>
                 </div>
                 <strong>{money(d.price)}</strong>
               </div>
@@ -351,12 +390,13 @@ export function DishPage() {
   return (
     <>
       <Back to="/меню">Меню</Back>
-      <Heading title={dish.name} description={dish.category} />
+
       <div className="detail-grid">
         <div className="detail-photo">
           <DishPhoto dish={dish} />
         </div>
         <section className="panel detail-copy">
+          <Heading title={dish.name} description={dish.category} />
           <div className="detail-price">
             {money(dish.price)} <small>{dish.weight}</small>
           </div>
@@ -404,20 +444,40 @@ export function Learning() {
     <>
       <Heading
         title="Обучение"
-        description="Ваши учебные модули для уверенной работы в зале."
+        description={`Завершено модулей: ${courses.filter((c) => progress(c, employee) === 100).length} из ${courses.length}`}
       />
-      <div className="panel list">
+      <div className="curriculum">
         {courses.length ? (
-          courses.map((c) => (
-            <ListLink
-              key={c.id}
-              to={c.id}
-              icon={courseIcon(c)}
-              title={c.title}
-              sub={c.description}
-              extra={<span className="pill">{progress(c, employee)}%</span>}
-            />
-          ))
+          courses.map((c, index) => {
+            const percent = progress(c, employee);
+            const next =
+              c === courses.find((item) => progress(item, employee) < 100);
+            return (
+              <Link
+                key={c.id}
+                to={c.id}
+                className="stage"
+                aria-current={next ? 'step' : undefined}
+              >
+                <span className="stage-number">
+                  {percent === 100 ? <Check size={18} /> : index + 1}
+                </span>
+                <div>
+                  <h2>{c.title}</h2>
+                  <p>{c.description}</p>
+                </div>
+                <div className="stage-status">
+                  {next
+                    ? 'Продолжить'
+                    : percent === 100
+                      ? 'Завершено'
+                      : percent + '%'}
+                  <Meter value={percent} />
+                </div>
+                <ArrowRight size={17} />
+              </Link>
+            );
+          })
         ) : (
           <Empty>Управляющий пока не назначил модули.</Empty>
         )}
@@ -697,8 +757,9 @@ function QuizRun({ course }: { course: Course }) {
       {!submitted && question ? (
         <motion.section
           key={question.id}
-          initial={{ opacity: 0.85 }}
-          animate={{ opacity: 1 }}
+          initial={{ opacity: 0.6, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.16 }}
           className="panel quiz"
         >
           <div className="quiz-meta">
@@ -713,7 +774,9 @@ function QuizRun({ course }: { course: Course }) {
                   : 'Один ответ'}
             </span>
           </div>
-          <Meter value={(answers.length / course.questions.length) * 100} />
+          <Meter
+            value={((answers.length + 1) / course.questions.length) * 100}
+          />
           <fieldset>
             <legend>{question.prompt}</legend>
             {question.options.map((option, i) => (
@@ -749,12 +812,17 @@ function QuizRun({ course }: { course: Course }) {
         </motion.section>
       ) : (
         <section className="panel quiz">
-          <div className="score">{score}%</div>
+          <div className="score" role="status">
+            {score}%
+          </div>
           <h2>{passed ? 'Аттестация пройдена' : 'Нужно повторить материал'}</h2>
           <p>Разбор ответов</p>
           <div className="review-list">
             {course.questions.map((q, i) => (
-              <div key={q.id}>
+              <div
+                key={q.id}
+                className={correct(answers[i], q.answers) ? 'right' : 'wrong'}
+              >
                 <strong>
                   {correct(answers[i], q.answers) ? 'Верно. ' : 'Ошибка. '}
                   {q.prompt}

@@ -1,4 +1,10 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
@@ -153,7 +159,11 @@ export function ManagerHome() {
                 data={chart}
                 margin={{ top: 12, right: 12, bottom: 0, left: -20 }}
               >
-                <CartesianGrid vertical={false} stroke="var(--line)" />
+                <CartesianGrid
+                  strokeDasharray="3 5"
+                  vertical={false}
+                  stroke="var(--line)"
+                />
                 <XAxis
                   dataKey="date"
                   tickLine={false}
@@ -179,61 +189,90 @@ export function ManagerHome() {
                   dataKey="count"
                   stroke="var(--accent)"
                   fill="var(--tint)"
-                  strokeWidth={2}
+                  dot={{ r: 3, fill: 'var(--accent)' }}
+                  strokeWidth={2.5}
                   isAnimationActive={false}
                 />
               </AreaChart>
             </ResponsiveContainer>
           </div>
         </section>
-        <section className="panel attention">
-          <SectionHead title="Нужна поддержка" />
-          {needs.length ? (
-            needs.map(({ person, score }) => (
-              <Link
-                className="record"
-                key={person.id}
-                to={'/сотрудники?сотрудник=' + person.id}
-              >
-                <div className="inline">
-                  <Avatar name={person.name} />
-                  <div>
-                    <strong>{person.name}</strong>
-                    <small>{person.position}</small>
+        <div className="team-rail">
+          <section className="panel attention">
+            <SectionHead title="Нужна поддержка" />
+            {needs.length ? (
+              needs.map(({ person, score }) => (
+                <Link
+                  className="record"
+                  key={person.id}
+                  to={'/сотрудники?сотрудник=' + person.id}
+                >
+                  <div className="inline">
+                    <Avatar name={person.name} />
+                    <div>
+                      <strong>{person.name}</strong>
+                      <small>{person.position}</small>
+                    </div>
                   </div>
-                </div>
-                <span className="pill neutral">
-                  {score ? score + '%' : 'Нет попыток'}
-                </span>
+                  <span className="pill neutral">
+                    {score ? score + '%' : 'Нет попыток'}
+                  </span>
+                </Link>
+              ))
+            ) : (
+              <Empty>
+                Нет сотрудников с низким средним баллом или без попыток.
+              </Empty>
+            )}
+          </section>
+          <section className="spaced">
+            <SectionHead title="Последние действия" />
+            <div className="panel list">
+              {activity.length ? (
+                activity.map((a) => (
+                  <div className="record" key={a.id}>
+                    <div>
+                      <strong>
+                        {db.employees.find((e) => e.id === a.employee)?.name}
+                      </strong>
+                      <small>{a.text}</small>
+                    </div>
+                    <small>{formatDate(a.date)}</small>
+                  </div>
+                ))
+              ) : (
+                <Empty>Учебные действия появятся после первых занятий.</Empty>
+              )}
+            </div>
+          </section>
+        </div>
+        <section className="team-progress">
+          <SectionHead
+            title="Прогресс команды"
+            to="/сотрудники"
+            label="Сотрудники"
+          />
+          {active.map((e) => {
+            const assigned = db.courses.filter(
+              (c) => c.published && e.assignments.includes(c.id),
+            );
+            const percent = average(assigned.map((c) => progress(c, e)));
+            return (
+              <Link
+                className="team-member"
+                key={e.id}
+                to={'/сотрудники?сотрудник=' + e.id}
+              >
+                <Avatar name={e.name} />
+                <span>{e.name}</span>
+                <Meter value={percent} label={e.name} />
+                <strong>{percent}%</strong>
               </Link>
-            ))
-          ) : (
-            <Empty>
-              Нет сотрудников с низким средним баллом или без попыток.
-            </Empty>
-          )}
+            );
+          })}
+          {!active.length && <Empty>Нет активных сотрудников</Empty>}
         </section>
       </div>
-      <section className="spaced">
-        <SectionHead title="Последние действия" />
-        <div className="panel list">
-          {activity.length ? (
-            activity.map((a) => (
-              <div className="record" key={a.id}>
-                <div>
-                  <strong>
-                    {db.employees.find((e) => e.id === a.employee)?.name}
-                  </strong>
-                  <small>{a.text}</small>
-                </div>
-                <small>{formatDate(a.date)}</small>
-              </div>
-            ))
-          ) : (
-            <Empty>Учебные действия появятся после первых занятий.</Empty>
-          )}
-        </div>
-      </section>
     </>
   );
 }
@@ -246,8 +285,19 @@ function Editor({
   close: () => void;
   children: ReactNode;
 }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
   return (
-    <section className="panel editor">
+    <dialog
+      ref={ref}
+      aria-label={title}
+      className="panel editor"
+      onCancel={close}
+    >
       <div className="section-head">
         <h2>{title}</h2>
         <button
@@ -260,7 +310,7 @@ function Editor({
         </button>
       </div>
       {children}
-    </section>
+    </dialog>
   );
 }
 function SearchField({
