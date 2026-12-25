@@ -2152,3 +2152,20 @@ body:has(dialog[open]) {
     width: 100%;
   }
 }
+
+/* Keep controls inside the iPhone cutout in landscape standalone mode. */
+@media (orientation: landscape) {
+  body {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+
+  .sidebar.is-open {
+    padding-left: max(16px, env(safe-area-inset-left));
+  }
+
+  .editor {
+    padding-left: max(24px, env(safe-area-inset-left));
+    padding-right: max(24px, env(safe-area-inset-right));
+  }
+}

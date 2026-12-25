@@ -2,6 +2,7 @@
   "name": "Restovant",
   "short_name": "Restovant",
   "lang": "ru",
+  "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
